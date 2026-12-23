@@ -1,4 +1,11 @@
 ---
+- name: "REDHAT - Check if kmod is installed"
+  ansible.builtin.stat:
+    path: /usr/sbin/modprobe
+    get_checksum: false
+  register: __modules_modprobe
+  tags: [modules_package]
+
 - name: "REDHAT - Install kmod package"
   ansible.builtin.dnf:
     name: kmod
@@ -7,7 +14,9 @@
   retries: 12
   delay: 10
   until: __pkg_result is success
-  when: ansible_facts.os_family in ["RedHat", "Rocky", "OracleLinux"]
+  when:
+    - ansible_facts.os_family in ["RedHat", "Rocky", "OracleLinux"]
+    - not __modules_modprobe.stat.exists
   tags: [modules_package]
 
 - name: "Configure modules to load at boot"
