@@ -15,7 +15,7 @@
 
 Manages kernel modules: load specific modules at boot, blacklist unwanted modules, and configure per-module options (modprobe.d). A blacklist or options file change automatically triggers an initramfs regeneration (update-initramfs on Debian, dracut on RedHat family). With default variables, this role only ensures the kmod package is installed on RedHat family and changes no module configuration.
 
-Supports Ubuntu (focal, jammy, noble, resolute), Debian (buster, bullseye, bookworm, trixie), Rocky/OracleLinux/RedHat (8, 9, 10). Three independent targets: modules loaded at boot (/etc/modules-load.d/modules.conf + immediate modprobe), blacklisted modules (/etc/modprobe.d/blacklist.conf + immediate unload attempt), and per-module options files (/etc/modprobe.d/<module>.conf). Containers typically fail to run this role meaningfully (no real kernel module management inside a container) — test on VMs/bare metal targets where possible.
+Supports Ubuntu (focal, jammy, noble, resolute), Debian (buster, bullseye, bookworm, trixie), Rocky/OracleLinux/RedHat (8, 9, 10). Three independent targets: modules loaded at boot (/etc/modules-load.d/ansible.conf + immediate modprobe), blacklisted modules (/etc/modprobe.d/ansible-blacklist.conf + immediate unload attempt), and per-module options files (/etc/modprobe.d/<module>.conf). Containers typically fail to run this role meaningfully (no real kernel module management inside a container) — test on VMs/bare metal targets where possible.
 
 ## Requirements
 
@@ -31,6 +31,18 @@ Supports Ubuntu (focal, jammy, noble, resolute), Debian (buster, bullseye, bookw
 | OracleLinux | 8, 9, 10 |
 | RedHat | 8, 9, 10 |
 
+## Benchmark
+
+Mean time spent in the role during its CI tests, in a container. The second run has nothing to change.
+
+| Distribution | First run | Second run | Tests |
+|--------------|----------:|-----------:|------:|
+| debian11 | 11.9 s | 8.8 s | 1 |
+| debian12 | 15.2 s | 11.2 s | 1 |
+| debian13 | 15.5 s | 10.3 s | 1 |
+| oraclelinux8 | 11.0 s | 9.6 s | 1 |
+| **Mean** | **13.4 s** | **10.0 s** | 4 |
+
 ## Role variables
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
@@ -39,13 +51,13 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `modules_load` | `[]` | List of kernel modules to load at boot (written, deduplicated and sorted, into /etc/modules-load.d/modules.conf) and loaded immediately via modprobe. |
+| `modules_load` | `[]` | List of kernel modules to load at boot (written, deduplicated and sorted, into /etc/modules-load.d/ansible.conf) and loaded immediately via modprobe. |
 
 ### Blacklisted modules
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `modules_blacklist` | `[]` | List of kernel modules to blacklist (written, deduplicated and sorted, into /etc/modprobe.d/blacklist.conf) and unloaded immediately if currently loaded. Triggers an initramfs regeneration. |
+| `modules_blacklist` | `[]` | List of kernel modules to blacklist (written, deduplicated and sorted, into /etc/modprobe.d/ansible-blacklist.conf) and unloaded immediately if currently loaded. Triggers an initramfs regeneration. |
 
 ### Module options
 
@@ -53,10 +65,12 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 |----------|---------|--------------|
 | `modules_options` | `{}` | Dict of {module_name: raw_modprobe_options_content}, one /etc/modprobe.d/<module_name>.conf file per key, content written verbatim (e.g. 'options nf_conntrack hashsize=65536'). Triggers an initramfs regeneration. |
 
-_modules_load_file (/etc/modules-load.d/modules.conf) and _modules_modprobe_dir (/etc/modprobe.d/) in vars/main.yml are internal path defaults, loaded automatically by Ansible's native role-loading mechanism — not meant to be overridden casually.
+_modules_load_file (/etc/modules-load.d/ansible.conf) and _modules_modprobe_dir (/etc/modprobe.d/) in vars/main.yml are internal path defaults, loaded automatically by Ansible's native role-loading mechanism — not meant to be overridden casually.
 
 ### Notes
 
+> The previous versions of the role wrote `/etc/modules-load.d/modules.conf` and `/etc/modprobe.d/blacklist.conf`, which belong to the distribution: these files are removed when they carry the Ansible header (`/etc/modules-load.d/modules.conf` becomes the link to `/etc/modules` again). To get the default `blacklist.conf` back: `apt install --reinstall -o Dpkg::Options::=--force-confmiss kmod`.
+>
 > modules_options was previously declared and used as a list while being documented/templated as a dict — a latent bug that broke as soon as the documented example was followed. It is now consistently a dict: {module_name: options_content}, one file generated per key via dict2items.
 >
 > modules_load, modules_blacklist and modules_options are fully independent and can be combined freely.
@@ -73,8 +87,8 @@ _modules_load_file (/etc/modules-load.d/modules.conf) and _modules_modprobe_dir 
 ## Generated files layout
 
 ```text
-/etc/modules-load.d/modules.conf                (if modules_load is non-empty)
-/etc/modprobe.d/blacklist.conf                   (if modules_blacklist is non-empty)
+/etc/modules-load.d/ansible.conf                (if modules_load is non-empty)
+/etc/modprobe.d/ansible-blacklist.conf                   (if modules_blacklist is non-empty)
 /etc/modprobe.d/<module_name>.conf                (one per key in modules_options)
 /var/cache/ansible/<role_name>                   (success run flag, Debian/RedHat only, when success_run_flag is true)
 

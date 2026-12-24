@@ -19,6 +19,24 @@
     - not __modules_modprobe.stat.exists
   tags: [modules_package]
 
+# These names belong to the distribution: /etc/modules-load.d/modules.conf is the link to /etc/modules on Debian
+- name: "Remove the files written by the previous versions of the role"
+  ansible.builtin.shell: |
+    set -o pipefail
+    for file in /etc/modules-load.d/modules.conf /etc/modprobe.d/blacklist.conf; do
+      [ -f "$file" ] && [ ! -L "$file" ] && head -n 3 "$file" | grep -qF "$MARK" || continue
+      rm "$file" && echo "removed $file"
+      if [ "$file" = /etc/modules-load.d/modules.conf ] && [ -f /etc/modules ]; then ln -s ../modules "$file"; fi
+    done
+  args:
+    executable: /bin/bash
+  environment:
+    # ansible_managed only exists inside a template: its text is the second line of the generated header
+    MARK: "{{ lookup('ansible.builtin.template', 'blacklist.conf.j2').splitlines()[1] }}"
+  register: __modules_old
+  changed_when: "'removed' in __modules_old.stdout"
+  tags: [modules_load, modules_blacklist]
+
 - name: "Configure modules to load at boot"
   ansible.builtin.template:
     src: modules.conf.j2
@@ -40,7 +58,7 @@
 - name: "Blacklisting modules"
   ansible.builtin.template:
     src: blacklist.conf.j2
-    dest: '{{ _modules_modprobe_dir }}/blacklist.conf'
+    dest: '{{ _modules_blacklist_file }}'
     owner: root
     group: root
     mode: '0644'

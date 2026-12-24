@@ -1,3 +1,4 @@
 ---
-_modules_load_file: "/etc/modules-load.d/modules.conf"
-_modules_modprobe_dir: "/etc/modprobe.d/"
+_modules_load_file: "/etc/modules-load.d/ansible.conf"
+_modules_modprobe_dir: "/etc/modprobe.d"
+_modules_blacklist_file: "/etc/modprobe.d/ansible-blacklist.conf"

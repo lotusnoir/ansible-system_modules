@@ -7,7 +7,7 @@
   tasks:
     - name: Check the module is loaded at boot
       ansible.builtin.command:
-        argv: [grep, -qE, '^overlay$', /etc/modules-load.d/modules.conf]
+        argv: [grep, -qE, '^overlay$', /etc/modules-load.d/ansible.conf]
       changed_when: false
 
     - name: Check the options of the module
